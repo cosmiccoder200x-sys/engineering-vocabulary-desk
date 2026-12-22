@@ -104,3 +104,7 @@ To run the playground locally, serve the repository with `python3 -m http.server
 - `npm install --no-save playwright && npx playwright install chromium`, then serve the site and run `node tests/browser.cjs` for browser QA.
 
 The automated workflow runs these checks on pushes and pull requests.
+
+### Release layout audit
+
+The vocabulary desk and playground share a responsive header, colour tokens, theme preference and font families. Browser QA also verifies mode navigation, flashcard geometry, trace controls and six viewport widths (320–1440px). Run `node tests/layout.cjs` with the local HTTP server and Playwright browser installed. Model tests cover all min/max parameter combinations.
