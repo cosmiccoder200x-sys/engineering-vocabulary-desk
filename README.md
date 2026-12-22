@@ -1,6 +1,6 @@
 # Engineering Vocabulary Desk
 
-A searchable, interactive handbook for learning the language of modern software engineering. Browse **1,026 technical terms** across computer science, software development, AI/ML, data, systems, startups, and professional communication.
+A searchable, interactive handbook for learning the language of modern software engineering. Browse **1,048 technical terms** across computer science, software development, AI/ML, data, systems, startups, and professional communication.
 
 **[Open the live Vocabulary Desk](https://cosmiccoder200x-sys.github.io/engineering-vocabulary-desk/)**
 
@@ -89,4 +89,18 @@ Please keep explanations accurate, concise, and useful in real engineering conve
 
 ## Project status
 
-The interactive handbook currently contains **1,026 entries**. The repository is a static reference and learning tool; it does not require a server or account to open the published page.
+The interactive handbook currently contains **1,048 entries**. The repository is a static reference and learning tool; it does not require a server or account to open the published page.
+
+## Interactive concept playground
+
+Open [the 60 interactive labs](https://cosmiccoder200x-sys.github.io/engineering-vocabulary-desk/playground.html). Includes 15 DSA, 10 AI/ML, 10 system design, 8 database, 10 web development and 7 operating systems models. Adjust inputs, step through the trace, play/pause, and predict a trace value. Each lab includes an interview prompt and application; DSA labs include runnable Python and C++ snippets. Some infrastructure simulations are deliberately simplified teaching models. Existing vocabulary bookmarks and learned state remain under the original storage key; playground progress and activity are separate. Theme preference is shared. The 22 supplemental vocabulary entries link to related labs.
+
+To run the playground locally, serve the repository with `python3 -m http.server 8765` and open `http://localhost:8765/playground.html` (ES modules require HTTP). The standalone vocabulary page still works without a server. No backend or runtime API is required.
+
+### Verification
+
+- `node --test tests/models.test.mjs` tests all 60 models and sorting correctness.
+- `node tests/examples.mjs` runs the 15 Python and 15 C++ examples (Python 3 and g++ required).
+- `npm install --no-save playwright && npx playwright install chromium`, then serve the site and run `node tests/browser.cjs` for browser QA.
+
+The automated workflow runs these checks on pushes and pull requests.

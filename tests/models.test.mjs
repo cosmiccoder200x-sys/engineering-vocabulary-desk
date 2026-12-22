@@ -1,0 +1,5 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';
+import '../labs/dsa.mjs';import '../labs/ml.mjs';import '../labs/systems.mjs';import '../labs/db.mjs';import '../labs/web.mjs';import '../labs/os.mjs';import {labs} from '../labs/engine.mjs';import {examples} from '../labs/examples.mjs';
+test('60 unique labs in six domains',()=>{assert.equal(labs.length,60);assert.equal(new Set(labs.map(l=>l.id)).size,60);assert.equal(new Set(labs.map(l=>l.category)).size,6);assert.equal(Object.keys(examples).length,15)});
+for(let l of labs)test(l.id,()=>{for(let mode of ['value','min','max']){let p=l.controls.map(c=>c[mode]),frames=l.simulate(p);assert.ok(frames.length>=1);assert.ok(frames.every(f=>typeof f.note==='string'&&f.values.every(Number.isFinite)));assert.ok(frames.some(f=>f.values.length));}assert.ok(l.description&&l.question&&l.answer&&l.application)});
+for(let l of labs.filter(x=>x.id.endsWith('-sort')||x.id==='quicksort'))test(l.id+' sorts correctly',()=>{for(let seed=1;seed<=20;seed++){let frames=l.simulate([12,seed]),initial=frames[0].values,last=frames.at(-1).values;assert.deepEqual(last,[...initial].sort((a,b)=>a-b))}});
