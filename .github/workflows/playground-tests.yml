@@ -13,7 +13,14 @@ jobs:
       - run: node --test tests/models.test.mjs
       - run: node tests/examples.mjs
       - run: npm install --no-save playwright
-      - run: npx playwright install --with-deps chromium
+      - name: Prepare browser
+        run: |
+          if command -v google-chrome >/dev/null 2>&1; then
+            echo "CHROMIUM_PATH=$(command -v google-chrome)" >> "$GITHUB_ENV"
+          else
+            npx playwright install --with-deps chromium
+          fi
       - run: |
           python3 -m http.server 8765 &
           node tests/browser.cjs
+          node tests/layout.cjs
