@@ -40,3 +40,5 @@ test('XP is once per question; streak counts consecutive days',()=>{
   p.days[dayKey(new Date(2026,11,22))]=true;assert.equal(streak(p.days,d),2);
 });
 test('earlier saved progress is carried over',()=>{const p=migrate({stack:true},{a:{date:'2026-12-01'},b:{date:'2026-12-01'}});assert.equal(p.xp,20);assert.ok(p.passed.stack&&p.days['2026-12-01'])});
+test('every distinct cache key the slider promises is requested',()=>{for(let k=2;k<=8;k++)assert.equal(new Set(lruRun(20,3,k).map(s=>s.key)).size,k)});
+test('the circuit breaker exposes its half-open probe',()=>{assert.ok(breakerRun(3,5,3).some(x=>x.probe))});

@@ -6,7 +6,8 @@ const $=id=>document.getElementById(id), KEY='vocab-playground-v2', OLD='vocab-p
 const el=(tag,txt,cls)=>{const e=document.createElement(tag);if(txt!==undefined)e.textContent=txt;if(cls)e.className=cls;return e};
 const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}};
 const load=()=>{const saved=read(KEY);return saved?{...emptyProgress(),...saved}:migrate(read(OLD)??{},read(OLD+'-activity')??{})};
-let progress=load(),current,params,frames,step=0,timer=null,questions=[],qIndex=0,missed=false;
+let progress=load(),current,params,frames,step=0,timer=null,questions=[],qIndex=0;
+const missed=new Set();
 
 function stats(){
   const days=streak(progress.days);
@@ -55,7 +56,7 @@ function render(){
 }
 
 function showQuestion(){
-  const q=questions[qIndex];missed=false;
+  const q=questions[qIndex];
   $('challenge').textContent=q.q;
   $('qnumber').textContent='Question '+(qIndex+1)+' of '+questions.length+(progress.solved[current.id+':'+qIndex]?' · solved before':'');
   const box=$('answer-box');box.replaceChildren();
@@ -72,14 +73,19 @@ function showQuestion(){
 }
 function grade(correct){
   const q=questions[qIndex];
-  if(!correct){missed=true;$('feedback').textContent='Not quite. Step through the trace and try again.';$('feedback').className='incorrect';return}
-  const gained=record(progress,current.id,qIndex,!missed);
+  const id=current.id+':'+qIndex;
+  if(!correct){missed.add(id);$('feedback').textContent='Not quite. Step through the trace and try again.';$('feedback').className='incorrect';return}
+  const gained=record(progress,current.id,qIndex,!missed.has(id));
   $('feedback').textContent='Correct! '+(gained?'+'+gained+' XP. ':'')+q.why;$('feedback').className='correct';
   save();menu();
 }
 
+// Keep dependent sliders inside their valid range.
+function applyCaps(){
+  current.controls.forEach((c,i)=>{if(!c.cap)return;const max=Math.min(c.max,c.cap(params)),input=$('param-'+i);params[i]=Math.min(params[i],max);input.max=max;input.value=params[i];input.parentElement.querySelector('output').value=params[i]});
+}
 function rebuild(){
-  pause();frames=current.simulate(params);step=0;
+  pause();applyCaps();frames=current.simulate(params);step=0;
   questions=content[current.id].challenges(params,frames);qIndex=Math.min(qIndex,questions.length-1);
   render();playLabel();showQuestion();
 }

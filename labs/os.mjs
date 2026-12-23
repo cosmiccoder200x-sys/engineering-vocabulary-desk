@@ -106,7 +106,7 @@ export function semaphoreRun(p,n){
   while(waiting.length){const active=waiting.splice(0,p);rounds.push({waiting:[...waiting],active,done:[...done]});done.push(...active);rounds.push({waiting:[...waiting],active:[],done:[...done]})}
   return rounds;
 }
-lab(D,'semaphores','Semaphores','A counting semaphore limits how many tasks use a pool at once.',[S('Permits',1,5,2),S('Tasks',2,10,7)],([p,n])=>semaphoreRun(p,n).map(r=>F(r.active.length?'acquire(): '+r.active.map(i=>'T'+i).join(', ')+' take '+r.active.length+' permit'+(r.active.length>1?'s':'')+'.':'release(): the workers return their permits.',[p-r.active.length,r.active.length,r.waiting.length],['Available','Active','Waiting'],[1],'Completed '+r.done.length+' of '+n,[
+lab(D,'semaphores','Semaphores','A counting semaphore limits how many tasks use a pool at once.',[S('Permits',1,5,2),S('Tasks',2,10,7)],([p,n])=>semaphoreRun(p,n).map(r=>F(r.active.length?'acquire(): '+r.active.map(i=>'T'+i).join(', ')+(r.active.length>1?' take ':' takes ')+r.active.length+' permit'+(r.active.length>1?'s':'')+'.':'release(): the workers return their permits.',[p-r.active.length,r.active.length,r.waiting.length],['Available','Active','Waiting'],[1],'Completed '+r.done.length+' of '+n,[
   row('Waiting queue',r.waiting.map(i=>cell('T'+i,'','wait'))),
   row('Permit slots',range(p).map(j=>cell(r.active[j]?'T'+r.active[j]:'free','permit '+(j+1),r.active[j]?'active':''))),
   row('Finished',r.done.map(i=>cell('T'+i,'','done'))),

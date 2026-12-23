@@ -43,7 +43,7 @@ export function kmeans(a,b,n){
   const out=[];for(let i=0;i<n;i++){const groups=PTS.map(x=>Math.abs(x-a)<=Math.abs(x-b)?0:1),mean=(g,old)=>{const m=PTS.filter((_,j)=>groups[j]===g);return m.length?sum(m)/m.length:old};const na=mean(0,a),nb=mean(1,b);out.push({a,b,na,nb,groups});const stop=na===a&&nb===b;a=na;b=nb;if(stop)break}return out;
 }
 lab(D,'k-means','K-means','Alternate between assigning points and moving each centre to its mean.',[S('First centre',0,6,1),S('Second centre',4,12,10),S('Max iterations',2,8,5)],([a,b,n])=>{
-  const view=(ca,cb,groups)=>[plot({x:[-1,13],y:[-1,1],xlabel:'value',ylabel:'—',points:[...PTS.map((x,i)=>({x,y:0,state:groups?(groups[i]?'bad':'done'):''})),{x:ca,y:.45,shape:'x',state:'done',text:'A '+round(ca)},{x:cb,y:-.45,shape:'x',state:'bad',text:'B '+round(cb)}],legend:[['cluster A','done'],['cluster B','bad']]})];
+  const view=(ca,cb,groups)=>[plot({x:[-1,13],y:[-1,1],hideY:true,xlabel:'value',points:[...PTS.map((x,i)=>({x,y:0,state:groups?(groups[i]?'bad':'done'):''})),{x:ca,y:.45,shape:'x',state:'done',text:'A '+round(ca)},{x:cb,y:-.45,shape:'x',state:'bad',text:'B '+round(cb)}],legend:[['cluster A','done'],['cluster B','bad']]})];
   const fs=[F('Two starting centres.',[a,b],['Center A','Center B'],[],'',view(a,b,null))];
   for(const [i,s] of kmeans(a,b,n).entries()){
     fs.push(F('Iteration '+(i+1)+': assign every point to its nearest centre.',[round(s.a),round(s.b)],['Center A','Center B'],[],'',view(s.a,s.b,s.groups)));
@@ -58,7 +58,7 @@ export function knnRun(q,k){const near=[...KNN].sort((a,b)=>Math.abs(a[0]-q)-Mat
 lab(D,'knn','K-nearest neighbors','Classify a query by a vote of its nearest labelled points.',[S('Query coordinate',0,12,6),S('Neighbours k',1,5,3,2)],([q,k])=>range(k).map(i=>{
   const {near}=knnRun(q,k),sel=near.slice(0,i+1),yes=sel.filter(p=>p[1]).length,last=i===k-1;
   return F('Neighbour '+(i+1)+': x='+sel[i][0]+' (class '+sel[i][1]+') at distance '+Math.abs(sel[i][0]-q)+'.',sel.map(p=>Math.abs(p[0]-q)),sel.map(p=>'x='+p[0]),[i],last?'Prediction: class '+(yes>k/2?1:0):'',[
-    plot({x:[-1,13],y:[-1,1],xlabel:'feature value',ylabel:'—',lines:sel.map(p=>({pts:[[q,.4],[p[0],0]],state:'muted'})),points:[...KNN.map(p=>({x:p[0],y:0,state:p[1]?'done':'bad',r:sel.includes(p)?9:5})),{x:q,y:.4,shape:'x',state:'active',text:'query '+q}],legend:[['class 1','done'],['class 0','bad'],['query','active']]}),
+    plot({x:[-1,13],y:[-1,1],hideY:true,xlabel:'feature value',lines:sel.map(p=>({pts:[[q,.4],[p[0],0]],state:'muted'})),points:[...KNN.map(p=>({x:p[0],y:0,state:p[1]?'done':'bad',r:sel.includes(p)?9:5})),{x:q,y:.4,shape:'x',state:'active',text:'query '+q}],legend:[['class 1','done'],['class 0','bad'],['query','active']]}),
     stats(['Votes for class 1',yes,'done'],['Votes for class 0',i+1-yes,'bad'])]);
 }));
 

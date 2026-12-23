@@ -1,4 +1,4 @@
-import {lab,setting as S,toggle as T,F,series,range,cell,row,graph,node,edge,table,tr,seq,msg,stats} from './engine.mjs';
+import {lab,setting as S,capped,toggle as T,F,series,range,cell,row,graph,node,edge,table,tr,seq,msg,stats} from './engine.mjs';
 const D='Web development';
 // Turn a list of [from,to,text,state] messages into one frame per message.
 const conversation=(actors,steps,title='')=>steps.map((s,i)=>F(s.note,s.values,s.labels,[],s.metric??'',[
@@ -69,7 +69,7 @@ lab(D,'cookies-and-sessions','Cookies and sessions','The browser sends a session
     {from:1,to:0,text:ok?'200 OK':'401 Unauthorized',fail:!ok,note:ok?'Session found and unexpired.':!c?'No session ID, so the request is rejected.':'The session has expired.',values:[ok?1:0],labels:['Session valid'],extra:[store(ok?'done':c?'bad':'')]}]);
 });
 
-lab(D,'dom','DOM','Append list items, then remove part of the tree.',[S('Children to insert',1,8,5),S('Children to remove',0,8,2)],([n,k])=>{
+lab(D,'dom','DOM','Append list items, then remove part of the tree.',[S('Children to insert',1,8,5),capped(S('Children to remove',0,8,2),p=>p[0])],([n,k])=>{
   const view=(kids,hot,removing=0)=>[graph([node('b','body',.5,0),node('u','ul',.5,.45,'',''),...range(kids).map(i=>node('li'+i,'li'+(i+1),kids<2?.5:i/(kids-1),1,i>=kids-removing?'bad':i===hot?'active':'done'))],[edge('b','u'),...range(kids).map(i=>edge('u','li'+i))],230),stats(['Element nodes',2+kids])];
   const r=Math.min(k,n),fs=series(n,i=>F('ul.appendChild(li'+(i+1)+')',[3+i],['Element nodes'],[0],'',view(i+1,i)));
   if(r){fs.push(F('Select the last '+r+' <li> element'+(r>1?'s':'')+' to remove.',[2+n],['Element nodes'],[0],'',view(n,-1,r)));fs.push(F('They are detached from the tree.',[2+n-r],['Element nodes'],[0],'',view(n-r,-1)))}

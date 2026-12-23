@@ -1,5 +1,7 @@
 export const labs=[];
 export const setting=(label,min,max,value,step=1)=>({label,min,max,value,step});
+// A setting whose maximum depends on the settings before it.
+export const capped=(s,cap)=>({...s,cap});
 export const toggle=(label,value,options=['No','Yes'])=>({label,min:0,max:1,value,step:1,options});
 export const F=(note,values,labels=[],active=[],metric='',view=[])=>({note,values:values.map(v=>Number(v)),labels,active,metric,view});
 export function lab(category,id,title,description,controls,simulate){

@@ -1,8 +1,8 @@
-import {lab,setting as S,toggle as T,F,series,range,round,cell,row,graph,node,edge,plot,stats} from './engine.mjs';
-const D='System design', request=S('Requests',3,20,12), nodes=S('Nodes',2,6,3);
+import {lab,setting as S,capped,toggle as T,F,series,range,round,cell,row,graph,node,edge,plot,stats} from './engine.mjs';
+const D='System design', request=S('Requests',3,20,12), keyCount=S('Keys',3,20,12), nodes=S('Nodes',2,6,3);
 const spread=(i,n)=>n<2?.5:i/(n-1);
 
-lab(D,'load-balancing','Load balancing','Distribute requests round-robin over healthy workers.',[request,nodes,S('Failed worker (0 = none)',0,6,0)],([n,k,failed])=>{
+lab(D,'load-balancing','Load balancing','Distribute requests round-robin over healthy workers.',[request,nodes,capped(S('Failed worker (0 = none)',0,6,0),p=>p[1])],([n,k,failed])=>{
   const alive=range(k).filter(i=>i!==failed-1),load=range(k).map(()=>0);
   return series(n,i=>{const j=alive[i%alive.length];load[j]++;
     return F('Request '+(i+1)+' goes to worker W'+(j+1)+'.',load,range(k).map(x=>'W'+(x+1)),[j],failed>0&&failed<=k?'Health check removed W'+failed:'All workers healthy',[
@@ -10,9 +10,11 @@ lab(D,'load-balancing','Load balancing','Distribute requests round-robin over he
   });
 });
 
+// A fixed stream with a few popular keys, so every key the slider promises really occurs.
+const STREAM=[0,1,0,2,0,1,3,0,4,1,0,5,2,6,0,7,1,3,0,2];
 export function lruRun(n,c,k){
   let a=[],hits=0,misses=0;
-  return series(n,i=>{const key=(i*i+3*i)%k,found=a.includes(key);let evicted=null;
+  return series(n,i=>{const key=STREAM[i%STREAM.length]%k,found=a.includes(key);let evicted=null;
     if(found){hits++;a.splice(a.indexOf(key),1)}else{misses++;if(a.length===c)evicted=a.shift()}a.push(key);
     return {key,found,evicted,cache:[...a],hits,misses}});
 }
@@ -49,7 +51,7 @@ lab(D,'consistent-hashing','Consistent hashing','Each key belongs to the next se
   const view=(servers,own,isNew)=>{
     const at=(v,r)=>({x:r*Math.sin(v/100*2*Math.PI),y:r*Math.cos(v/100*2*Math.PI)});
     const circle={pts:range(101).map(i=>{const p=at(i,1);return [p.x,p.y]}),state:'muted'};
-    return [plot({x:[-2.2,2.2],y:[-1.3,1.3],xlabel:'hash ring, slots 0–99 clockwise',ylabel:'ring',lines:[circle],points:[...keys.map((x,i)=>({...at(x,1),r:4,state:isNew&&before[i]!==after[i]?'bad':''})),...servers.map(v=>({...at(v,1.17),r:9,state:v===95?'active':'done',text:'S@'+v}))],legend:[['server','done'],['new server','active'],['key',''],['moved key','bad']]}),
+    return [plot({x:[-2.2,2.2],y:[-1.3,1.3],bare:true,lines:[circle],points:[...keys.map((x,i)=>({...at(x,1),r:4,state:isNew&&before[i]!==after[i]?'bad':''})),...servers.map(v=>({...at(v,1.17),r:9,state:v===95?'active':'done',text:'S@'+v}))],legend:[['server','done'],['new server','active'],['key',''],['moved key','bad']]}),
       {type:'table',title:'Keys per server',cols:['Server at slot','Keys'],rows:servers.map(v=>({cells:[String(v),String(own.filter(o=>o===v).length)],state:v===95?'active':''}))}];
   };
   const moved=keys.filter((_,i)=>before[i]!==after[i]).length;
@@ -58,7 +60,7 @@ lab(D,'consistent-hashing','Consistent hashing','Each key belongs to the next se
 });
 
 export function shardRun(n,k){const keys=range(n);return {keys,moved:keys.filter(x=>x%k!==x%(k+1)).length}}
-lab(D,'sharding','Sharding','Route keys with key mod N, then add a shard.',[request,nodes],([n,k])=>{
+lab(D,'sharding','Sharding','Route keys with key mod N, then add a shard.',[keyCount,nodes],([n,k])=>{
   const {keys,moved}=shardRun(n,k);
   const view=(m,isNew)=>range(m).map(i=>row('Shard '+i+(isNew&&i===m-1?' (new)':''),keys.filter(x=>x%m===i).map(x=>cell(x,'',isNew&&x%k!==x%m?'bad':'done'))));
   return [F('Each key goes to shard key mod '+k+'.',range(k).map(i=>keys.filter(x=>x%k===i).length),range(k).map(i=>'Shard '+i),[],'',view(k,false)),
@@ -85,16 +87,16 @@ export function breakerRun(limit,outage,cooldown){
   let state='Closed',fails=0,openUntil=0,ok=0,failed=0,blocked=0;
   return series(15,i=>{let msg;
     if(state==='Open'&&i>=openUntil)state='Half-open';
-    const healthy=i>=outage;
+    const healthy=i>=outage,probe=state==='Half-open';
     if(state==='Open'){blocked++;msg='open, so the call is skipped'}
     else if(state==='Half-open'){if(healthy){ok++;state='Closed';fails=0;msg='probe succeeds; close the circuit'}else{failed++;state='Open';openUntil=i+cooldown+1;msg='probe fails; reopen immediately'}}
     else if(healthy){ok++;fails=0;msg='request succeeds'}
     else{failed++;fails++;msg='request fails ('+fails+' in a row)';if(fails>=limit){state='Open';openUntil=i+cooldown+1;msg+='; open the circuit'}}
-    return {state,msg,ok,failed,blocked,healthy}});
+    return {state,probe,msg,ok,failed,blocked,healthy}});
 }
 lab(D,'circuit-breakers','Circuit breakers','Open after consecutive failures, wait, then send one probe.',[S('Failure threshold',1,5,3),S('Outage ticks',2,10,5),S('Cooldown ticks',1,5,3)],([l,o,c])=>breakerRun(l,o,c).map((x,i)=>F('Tick '+i+': '+x.msg+'.',[x.ok,x.failed,x.blocked],['Success','Failure','Blocked'],[],'Dependency '+(x.healthy?'healthy':'down'),[
-  graph([node('Closed','Closed',.08,.2,x.state==='Closed'?'done':''),node('Open','Open',.92,.2,x.state==='Open'?'bad':''),node('Half-open','Half-open',.5,1,x.state==='Half-open'?'wait':'')],[edge('Closed','Open','','failures ≥ '+l,true),edge('Open','Half-open','','after '+c,true),edge('Half-open','Closed','','success',true)],190),
-  stats(['State',x.state,x.state==='Open'?'bad':'done'],['Success',x.ok],['Failed',x.failed],['Blocked',x.blocked])])));
+  graph([node('Closed','Closed',.08,.2,x.state==='Closed'&&!x.probe?'done':''),node('Open','Open',.92,.2,x.state==='Open'&&!x.probe?'bad':''),node('Half-open','Half-open',.5,1,x.probe?'wait':'')],[edge('Closed','Open','','failures ≥ '+l,true),edge('Open','Half-open','','after '+c,true),edge('Half-open','Closed','','success',true)],190),
+  stats(['State after this tick',x.state,x.state==='Open'?'bad':'done'],['Success',x.ok],['Failed',x.failed],['Blocked',x.blocked])])));
 
 lab(D,'cdn','CDN','An edge cache answers repeat requests close to the user.',[request,S('Origin latency ms',40,300,140,10),S('Edge latency ms',5,40,15,5),S('Distinct assets',1,6,3)],([n,o,e,k])=>series(n,i=>{
   const key=i%k,hit=i>=k,time=hit?e:o+e;

@@ -1,8 +1,8 @@
-import {lab,setting as S,F,range,numbers,count,cell,row,bars,graph,node,edge,stats} from './engine.mjs';
+import {lab,setting as S,capped,F,range,numbers,count,cell,row,bars,graph,node,edge,stats} from './engine.mjs';
 const D='DSA', common=[count(),S('Data seed',1,20,3)];
 
 for(const [id,title,binary] of [['binary-search','Binary search',true],['linear-search','Linear search',false]]){
-lab(D,id,title,binary?'Repeatedly discard half of a sorted search interval.':'Inspect elements in sequence until a match is found.',[...common,S('Target index',0,11,4)],([n,seed,t])=>{
+lab(D,id,title,binary?'Repeatedly discard half of a sorted search interval.':'Inspect elements in sequence until a match is found.',[...common,capped(S('Target index',0,11,4),p=>p[0]-1)],([n,seed,t])=>{
   let a=numbers(n,seed);if(binary)a.sort((x,y)=>x-y);
   const target=a[t%n],fs=[];let lo=0,hi=n-1,checks=0;
   const snap=(note,m,found)=>fs.push(F(note,a,a.map((_,i)=>'Index '+i),m<0?[]:[m],'Target '+target+' · comparisons '+checks,[
@@ -39,7 +39,7 @@ for(const [id,title,desc] of sorts)lab(D,id,title,desc,common,([n,seed])=>{
   range(n).forEach(i=>fixed.add(i));push('Sorted in ascending order.');return fs;
 });
 
-for(const [id,title,lifo] of [['stack','Stack',true],['queue','Queue',false]])lab(D,id,title,lifo?'Last in, first out.':'First in, first out.',[count('Items',9,5),S('Remove operations',1,5,3)],([n,k])=>{
+for(const [id,title,lifo] of [['stack','Stack',true],['queue','Queue',false]])lab(D,id,title,lifo?'Last in, first out.':'First in, first out.',[count('Items',9,5),capped(S('Remove operations',1,5,3),p=>p[0])],([n,k])=>{
   const a=[],out=[],fs=[];
   const snap=(note,active)=>fs.push(F(note,a,a.map(String),active,'Size '+a.length,[
     row(lifo?'Stack: push and pop at the top':'Queue: enqueue at the rear, dequeue at the front',(lifo?[...a].reverse():a).map((v,i)=>{const end=lifo?i===0:i===0||i===a.length-1;return cell(v,lifo?(i===0?'top':''):(i===0?'front':i===a.length-1?'rear':''),end?'active':'')}),{kind:lifo?'stack':'queue'}),
@@ -49,7 +49,7 @@ for(const [id,title,lifo] of [['stack','Stack',true],['queue','Queue',false]])la
   return fs;
 });
 
-lab(D,'linked-list','Linked list','Nodes hold values and references to successors.',[count('Nodes',8,5),S('Insertion index',0,8,2)],([n,p])=>{
+lab(D,'linked-list','Linked list','Nodes hold values and references to successors.',[count('Nodes',8,5),capped(S('Insertion index',0,8,2),p=>p[0])],([n,p])=>{
   p=Math.min(p,n);const a=range(n).map(i=>i+1),fs=[];
   const draw=(note,list,{cur=-1,fresh=false,linked=0}={},values=list)=>{
     const m=list.length+(fresh&&linked<2?1:0),x=i=>m<2?.5:i/(m-1);
@@ -78,7 +78,7 @@ export function studyGraph(n){
   const pos=range(n).map(i=>{const d=Math.floor(Math.log2(i+1)),k=i-(2**d-1);return [(k+.5)/2**d,d/Math.max(1,Math.floor(Math.log2(n)))]});
   return {edges,adj,pos};
 }
-for(const [id,title,bfs] of [['bfs','Breadth-first search',true],['dfs','Depth-first search',false]])lab(D,id,title,bfs?'Visit nodes layer by layer using a queue.':'Follow one branch as deep as possible using a stack.',[count('Vertices',12,8),S('Start vertex',0,11,0)],([n,start])=>{
+for(const [id,title,bfs] of [['bfs','Breadth-first search',true],['dfs','Depth-first search',false]])lab(D,id,title,bfs?'Visit nodes layer by layer using a queue.':'Follow one branch as deep as possible using a stack.',[count('Vertices',12,8),capped(S('Start vertex',0,11,0),p=>p[0]-1)],([n,start])=>{
   const {edges,adj,pos}=studyGraph(n),s=start%n,fs=[],order=[],parent=range(n).map(()=>-1),dist=range(n).map(()=>null);
   let frontier=[s];const seen=new Set(),queued=new Set([s]);dist[s]=0;
   const snap=(note,u)=>fs.push(F(note,range(n).map(i=>seen.has(i)?1:0),range(n).map(i=>'V'+i),u<0?[]:[u],'Visited '+seen.size+'/'+n,[
@@ -111,7 +111,7 @@ lab(D,'two-pointers','Two pointers','Move inward from both ends of a sorted list
   return fs;
 });
 
-lab(D,'sliding-window','Sliding window','Update a running sum by removing the outgoing value and adding the incoming one.',[...common,S('Window width',1,6,3)],([n,seed,k])=>{
+lab(D,'sliding-window','Sliding window','Update a running sum by removing the outgoing value and adding the incoming one.',[...common,capped(S('Window width',1,6,3),p=>p[0])],([n,seed,k])=>{
   const a=numbers(n,seed);k=Math.min(k,n);let total=0,best=-1;
   return range(n-k+1).map(i=>{
     const prev=total;total=i?total-a[i-1]+a[i+k-1]:a.slice(0,k).reduce((s,x)=>s+x,0);best=Math.max(best,total);

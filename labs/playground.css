@@ -152,3 +152,7 @@ button{color:var(--desk-on-accent)}
  #list button{min-height:44px}
 }
 .speed{display:flex;align-items:center;gap:8px;margin-left:auto}.speed label{margin:0}
+@media(max-width:360px){
+ main{padding-left:8px;padding-right:8px}.lab{padding:8px}.simulation{padding:6px}.viz{padding:4px}
+ .v-bars{gap:2px}.v-bar{min-width:0;font-size:10px}.v-bar span{font-size:8px}
+}

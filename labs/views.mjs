@@ -32,7 +32,7 @@ function table(p){
   wrap.append(t);return wrap;
 }
 function graph(p,width){
-  const W=Math.max(width,240),H=p.height,R=17,svg=s('svg',{viewBox:`0 0 ${W} ${H}`,width:W,height:H,class:'v-graph'});
+  const W=Math.max(width,200),H=p.height,R=17,svg=s('svg',{viewBox:`0 0 ${W} ${H}`,width:W,height:H,class:'v-graph'});
   const widthOf=n=>Math.max(R*2,n.label.length*7.5+14);
   const pad=Math.max(28,...p.nodes.map(n=>Math.max(widthOf(n),String(n.sub).length*6)/2+4));
   const at=new Map(p.nodes.map(n=>[n.id,{x:pad+n.x*(W-2*pad),y:24+n.y*(H-56),half:widthOf(n)/2}]));
@@ -55,14 +55,19 @@ function graph(p,width){
   return svg;
 }
 function plot(p,width,compact){
-  const W=Math.max(width,240),H=compact?150:230,L=44,B=34,T=10,R=12,svg=s('svg',{viewBox:`0 0 ${W} ${H}`,width:W,height:H,class:'v-plot'});
-  const [x0,x1]=p.x,[y0,y1]=p.y,X=v=>L+(v-x0)/(x1-x0||1)*(W-L-R),Y=v=>T+(1-(v-y0)/(y1-y0||1))*(H-T-B);
+  const W=Math.max(width,200),H=compact?150:230,L=44,B=34,T=10,R=12,svg=s('svg',{viewBox:`0 0 ${W} ${H}`,width:W,height:H,class:'v-plot'});
+  let [x0,x1]=p.x;const [y0,y1]=p.y;
+  // Diagrams use equal units on both axes, so a ring is drawn as a circle.
+  if(p.bare){const half=(y1-y0)*(W-L-R)/(H-T-B)/2,mid=(x0+x1)/2;x0=mid-half;x1=mid+half}
+  const X=v=>L+(v-x0)/(x1-x0||1)*(W-L-R),Y=v=>T+(1-(v-y0)/(y1-y0||1))*(H-T-B);
   const fmt=v=>String(Math.round(v*100)/100);
   for(let i=0;i<=4;i++){
     const vy=y0+(y1-y0)*i/4,vx=x0+(x1-x0)*i/4;
-    svg.append(s('line',{x1:L,x2:W-R,y1:Y(vy),y2:Y(vy),class:'v-grid'}),s('text',{x:L-6,y:Y(vy)+4,class:'v-tick v-end'},fmt(vy)),s('text',{x:X(vx),y:H-B+15,class:'v-tick'},fmt(vx)));
+    if(p.bare)continue;
+    if(!p.hideY)svg.append(s('line',{x1:L,x2:W-R,y1:Y(vy),y2:Y(vy),class:'v-grid'}),s('text',{x:L-6,y:Y(vy)+4,class:'v-tick v-end'},fmt(vy)));
+    svg.append(s('text',{x:X(vx),y:H-B+15,class:'v-tick'},fmt(vx)));
   }
-  svg.append(s('text',{x:(L+W-R)/2,y:H-4,class:'v-tick'},(p.xlabel||'x')+'  (vertical: '+(p.ylabel||'y')+')'));
+  svg.append(s('text',{x:(L+W-R)/2,y:H-4,class:'v-tick'},p.bare?'slot 0 at top, clockwise':(p.xlabel||'x')+(p.hideY?'':'  (vertical: '+(p.ylabel||'y')+')')));
   const clip='clip-'+Math.round(W),cp=s('clipPath',{id:clip});cp.append(s('rect',{x:L-7,y:T-7,width:W-L-R+14,height:H-T-B+14}));svg.append(cp);
   const g=s('g',{'clip-path':`url(#${clip})`});
   const safe=v=>Math.max(-1e5,Math.min(1e5,v));
@@ -77,7 +82,7 @@ function plot(p,width,compact){
   return svg;
 }
 function seq(p,width){
-  const W=Math.max(width,240),n=p.actors.length,row=38,H=52+p.msgs.length*row,svg=s('svg',{viewBox:`0 0 ${W} ${H}`,width:W,height:H,class:'v-seq'});
+  const W=Math.max(width,200),n=p.actors.length,row=38,H=52+p.msgs.length*row,svg=s('svg',{viewBox:`0 0 ${W} ${H}`,width:W,height:H,class:'v-seq'});
   const col=(W)/n,X=i=>col*i+col/2;
   p.actors.forEach((a,i)=>{svg.append(s('line',{x1:X(i),x2:X(i),y1:32,y2:H,class:'v-life'}),s('rect',{x:X(i)-Math.min(col-6,120)/2,y:4,width:Math.min(col-6,120),height:28,rx:7,class:'v-actor'}),s('text',{x:X(i),y:23,class:'v-actorname'},a))});
   p.msgs.forEach((m,i)=>{
