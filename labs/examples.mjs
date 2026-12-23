@@ -133,14 +133,14 @@ def traverse(graph,start):
         u=stack.pop()
         if u in seen: continue
         seen.add(u); out.append(u)
-        stack.extend(graph[u])
+        stack.extend(reversed(graph[u]))
     return out`,`vector<int> traverse(const vector<vector<int>>& g,int s){
     stack<int> q; vector<bool> seen(g.size());
     vector<int> out; q.push(s);
     while(!q.empty()){
         int u=q.top();q.pop();
         if(seen[u])continue;seen[u]=true;out.push_back(u);
-        for(int v:g[u])q.push(v);
+        for(auto it=g[u].rbegin();it!=g[u].rend();++it)q.push(*it);
     }
     return out;
 }`),

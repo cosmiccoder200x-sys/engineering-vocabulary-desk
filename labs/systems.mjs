@@ -1,12 +1,107 @@
-import {lab,setting as S,F,series,range,round} from './engine.mjs';
-const D='System design', request=S('Requests',3,20,12), nodes=S('Nodes',2,6,3);
-lab(D,'load-balancing','Load balancing','Distribute requests round-robin over active workers.',[request,nodes,S('Failed worker (0 means none)',0,6,0)],([n,k,failed])=>{let alive=range(k).filter(i=>i!==failed-1),a=range(k).map(()=>0);return series(n,i=>{let j=alive[i%alive.length];a[j]++;return F('Request '+(i+1)+' routed to worker '+(j+1),[...a],range(k).map(x=>'W'+(x+1)),[j])})},'Why use health checks?','Avoid routing requests to unavailable workers.','Route web requests across replicas.');
-lab(D,'caching','Caching','Simulate an LRU cache with repeated keys and bounded capacity.',[request,S('Cache capacity',1,6,3),S('Distinct keys',2,8,5)],([n,c,k])=>{let a=[],hit=0,miss=0;return series(n,i=>{let x=(i*i+3*i)%k,found=a.includes(x);if(found){hit++;a.splice(a.indexOf(x),1)}else{miss++;if(a.length===c)a.shift()}a.push(x);return F((found?'Hit':'Miss')+' for key '+x+'; LRU → MRU: '+a.join(', '),[hit,miss],['Hits','Misses'],[found?0:1],'Hit rate '+round(hit/(i+1)*100)+'%')})},'When does a cache miss happen?','The requested key is absent or has expired.','Reduce repeated database reads.');
-lab(D,'rate-limiting','Rate limiting','A token bucket refills per interval and rejects excess requests.',[S('Bucket capacity',1,10,5),S('Refill / tick',1,5,2),S('Requests / tick',1,10,4)],([c,r,b])=>{let tokens=c,accepted=0,dropped=0;return series(10,i=>{if(i)tokens=Math.min(c,tokens+r);let take=Math.min(tokens,b);tokens-=take;accepted+=take;dropped+=b-take;return F('Tick '+i+': accept '+take+', reject '+(b-take),[tokens,accepted,dropped],['Tokens left','Accepted total','Rejected total'])})},'Why allow a bucket capacity larger than refill rate?','It supports brief bursts while bounding sustained traffic.','Protect a public API.');
-lab(D,'message-queues','Message queues','A producer adds jobs and a worker drains the backlog.',[S('Jobs per tick',1,10,5),S('Worker capacity',1,10,3),S('Ticks',3,15,8)],([p,w,n])=>{let backlog=0,done=0;return series(n,i=>{backlog+=p;let take=Math.min(w,backlog);backlog-=take;done+=take;return F('Tick '+(i+1)+': queued '+p+', processed '+take,[backlog,done],['Backlog','Completed'],[0])})},'When will the backlog grow?','When average arrival rate exceeds average processing capacity.','Buffer asynchronous work.');
-lab(D,'consistent-hashing','Consistent hashing','Assign keys to the next server clockwise on a 100-slot ring.',[S('Keys',5,30,15),S('Original servers',2,5,3)],([n,k])=>{let old=range(k).map(i=>((i*31)+7)%100).sort((a,b)=>a-b),added=[...old,95].sort((a,b)=>a-b),keys=range(n).map(i=>(i*17+9)%100),owner=(x,a)=>a.find(v=>v>=x)??a[0],a=keys.map(x=>owner(x,old)),b=keys.map(x=>owner(x,added));return [F('Original ring positions '+old,a,keys.map(x=>'Key '+x)),F('Add server at 95; only affected interval moves',b,keys.map(x=>'Key '+x),range(n).filter(i=>a[i]!==b[i]),'Moved '+a.filter((x,i)=>x!==b[i]).length+' keys')]},'Why does a ring reduce remapping?','Only the interval captured by the new node changes owner.','Distribute cache keys.');
-lab(D,'sharding','Sharding','Route keys using modulo sharding; compare distribution and remapping.',[request,nodes],([n,k])=>{let keys=range(n);return [F('Partition by key mod '+k,range(k).map(i=>keys.filter(x=>x%k===i).length),range(k).map(i=>'Shard '+i)),F('Add shard: modulo changes',range(k+1).map(i=>keys.filter(x=>x%(k+1)===i).length),range(k+1).map(i=>'Shard '+i),[],'Moved '+keys.filter(x=>x%k!==x%(k+1)).length+' keys')]},'Why plan a shard key carefully?','Skewed access creates hot shards.','Partition large tables.');
-lab(D,'replication','Replication','A primary commits writes and replicas apply them after configured lag.',[S('Writes / tick',1,6,3),S('Replica lag ticks',0,5,2)],([w,l])=>series(10,i=>F('Tick '+i+': replica catches up to earlier primary state',[w*(i+1),w*Math.max(0,i+1-l)],['Primary version','Replica version'],[1],'Version gap '+w*Math.min(i+1,l))), 'Why can a replica return stale data?','Asynchronous replication applies writes after the primary acknowledges.','Read scaling.');
-lab(D,'cap-theorem','CAP theorem','During a partition, choose rejecting operations or accepting divergent writes.',[S('Partition duration',1,8,4),S('Available mode (1=AP, 0=CP)',0,1,1)],([n,ap])=>{let a=0,b=0,reject=0;return series(n+2,i=>{if(i<n){if(ap){a++;b+=2}else reject+=2}else{a=b=Math.max(a,b);a++;b=a}return F(i<n?'Partition: '+(ap?'accept divergent writes':'reject writes requiring agreement'):'Link restored; toy last-version reconciliation',[a,b,reject],['Node A','Node B','Rejected'],[],i<n?'Partitioned':'Connected')})},'Why not guarantee both consistency and availability during a partition?','Nodes cannot coordinate a fresh shared state while communication fails.','Decide how a distributed datastore handles partitions.');
-lab(D,'circuit-breakers','Circuit breakers','Open a circuit after consecutive failures, wait, then probe.',[S('Failure threshold',1,5,3),S('Outage ticks',2,10,5),S('Cooldown',1,5,3)],([limit,out,wait])=>{let streak=0,until=-1,ok=0,blocked=0,fail=0;return series(15,i=>{let msg;if(i<until){blocked++;msg='Open: skip request'}else if(i<out){fail++;streak++;msg='Request failed';if(streak>=limit){until=i+wait+1;streak=0;msg+='; open circuit'}}else{streak=0;until=-1;ok++;msg='Successful probe/request'}return F('Tick '+i+': '+msg,[ok,fail,blocked],['Success','Failure','Blocked'])})},'Why use a cooldown?','It avoids hammering an unhealthy dependency.','Prevent cascading failures.');
-lab(D,'cdn','CDN','A nearby edge cache reduces latency for repeated content requests.',[request,S('Origin latency ms',40,300,140,10),S('Edge latency ms',5,40,15,5),S('Content variants',1,6,3)],([n,o,e,k])=>{let seen=new Set();return series(n,i=>{let key=i%k,hit=seen.has(key);seen.add(key);return F('Request asset '+key+': '+(hit?'edge hit':'origin fetch and cache'),[o,hit?e:o+e],['Direct origin ms','CDN request ms'],[1])})},'Why does the first CDN request sometimes cost more?','The edge must retrieve an uncached object from the origin.','Serve static assets.');
+import {lab,setting as S,capped,toggle as T,F,series,range,round,cell,row,graph,node,edge,plot,stats} from './engine.mjs';
+const D='System design', request=S('Requests',3,20,12), keyCount=S('Keys',3,20,12), nodes=S('Nodes',2,6,3);
+const spread=(i,n)=>n<2?.5:i/(n-1);
+
+lab(D,'load-balancing','Load balancing','Distribute requests round-robin over healthy workers.',[request,nodes,capped(S('Failed worker (0 = none)',0,6,0),p=>p[1])],([n,k,failed])=>{
+  const alive=range(k).filter(i=>i!==failed-1),load=range(k).map(()=>0);
+  return series(n,i=>{const j=alive[i%alive.length];load[j]++;
+    return F('Request '+(i+1)+' goes to worker W'+(j+1)+'.',load,range(k).map(x=>'W'+(x+1)),[j],failed>0&&failed<=k?'Health check removed W'+failed:'All workers healthy',[
+      graph([node('lb','Balancer',.5,0,'active'),...range(k).map(x=>node('w'+x,'W'+(x+1),spread(x,k),1,x===failed-1?'bad':x===j?'active':'',x===failed-1?'down':load[x]+' req'))],range(k).map(x=>edge('lb','w'+x,x===j?'active':x===failed-1?'bad':'','',x===j)),220)]);
+  });
+});
+
+// A fixed stream with a few popular keys, so every key the slider promises really occurs.
+const STREAM=[0,1,0,2,0,1,3,0,4,1,0,5,2,6,0,7,1,3,0,2];
+export function lruRun(n,c,k){
+  let a=[],hits=0,misses=0;
+  return series(n,i=>{const key=STREAM[i%STREAM.length]%k,found=a.includes(key);let evicted=null;
+    if(found){hits++;a.splice(a.indexOf(key),1)}else{misses++;if(a.length===c)evicted=a.shift()}a.push(key);
+    return {key,found,evicted,cache:[...a],hits,misses}});
+}
+lab(D,'caching','Caching','A bounded least-recently-used (LRU) cache.',[request,S('Cache capacity',1,6,3),S('Distinct keys',2,8,5)],([n,c,k])=>{
+  const steps=lruRun(n,c,k);
+  return steps.map((s,i)=>F((s.found?'Hit':'Miss')+' for key '+s.key+(s.evicted!==null?'; evict least recently used key '+s.evicted:'')+'.',[s.hits,s.misses],['Hits','Misses'],[s.found?0:1],'Hit rate '+round(s.hits/(i+1)*100)+'%',[
+    row('Request stream',steps.map((x,j)=>cell(x.key,'',j===i?'active':j<i?(x.found?'done':'bad'):''))),
+    row('Cache: least recent → most recent',range(c).map(j=>cell(s.cache[j]??'–','',s.cache[j]===s.key?(s.found?'done':'active'):''))),
+    stats(['Hits',s.hits,'done'],['Misses',s.misses,'bad'])]));
+});
+
+export function bucketRun(c,r,b){
+  let tokens=c,accepted=0,rejected=0;
+  return series(10,i=>{if(i)tokens=Math.min(c,tokens+r);const before=tokens,take=Math.min(tokens,b);tokens-=take;accepted+=take;rejected+=b-take;return {before,take,drop:b-take,tokens,accepted,rejected}});
+}
+lab(D,'rate-limiting','Rate limiting','A token bucket refills each tick and rejects excess requests.',[S('Bucket capacity',1,10,5),S('Refill per tick',1,5,2),S('Requests per tick',1,10,4)],([c,r,b])=>bucketRun(c,r,b).map((x,i)=>F('Tick '+i+': '+x.before+' token'+(x.before===1?'':'s')+' available; accept '+x.take+', reject '+x.drop+'.',[x.tokens,x.accepted,x.rejected],['Tokens left','Accepted total','Rejected total'],[],i?'Refilled up to '+r:'Bucket starts full',[
+  row('Token bucket (after this tick)',range(c).map(j=>cell(j<x.tokens?'●':'○','',j<x.tokens?'done':'muted'))),
+  row('This tick’s requests',range(b).map(j=>cell(j<x.take?'✓':'✕',j<x.take?'200':'429',j<x.take?'done':'bad'))),
+  stats(['Accepted',x.accepted,'done'],['Rejected',x.rejected,'bad'])])));
+
+export function queueRun(p,w,n){let backlog=0,done=0,id=0,q=[];return series(n,()=>{for(let i=0;i<p;i++)q.push(++id);const taken=q.splice(0,w);done+=taken.length;backlog=q.length;return {queue:[...q],taken,backlog,done}})}
+lab(D,'message-queues','Message queues','A producer adds jobs and a worker drains them in order.',[S('Jobs per tick',1,10,5),S('Worker capacity',1,10,3),S('Ticks',3,15,8)],([p,w,n])=>queueRun(p,w,n).map((x,i)=>F('Tick '+(i+1)+': produce '+p+', process '+x.taken.length+'.',[x.backlog,x.done],['Backlog','Completed'],[0],p>w?'Arrivals exceed capacity: backlog grows':'Worker keeps up',[
+  row('Worker is processing',x.taken.map(j=>cell('#'+j,'','active'))),
+  row('Queue (oldest first)',x.queue.slice(0,30).map(j=>cell('#'+j,'','wait'))),
+  stats(['Backlog',x.backlog,x.backlog?'wait':'done'],['Completed',x.done,'done'])])));
+
+export function ringRun(n,k){
+  const old=range(k).map(i=>(i*31+7)%100).sort((a,b)=>a-b),added=[...old,95].sort((a,b)=>a-b),keys=range(n).map(i=>(i*17+9)%100);
+  const owner=(x,s)=>s.find(v=>v>=x)??s[0];
+  return {old,added,keys,before:keys.map(x=>owner(x,old)),after:keys.map(x=>owner(x,added))};
+}
+lab(D,'consistent-hashing','Consistent hashing','Each key belongs to the next server clockwise on a 100-slot ring.',[S('Keys',5,30,15),S('Original servers',2,5,3)],([n,k])=>{
+  const {old,added,keys,before,after}=ringRun(n,k);
+  const view=(servers,own,isNew)=>{
+    const at=(v,r)=>({x:r*Math.sin(v/100*2*Math.PI),y:r*Math.cos(v/100*2*Math.PI)});
+    const circle={pts:range(101).map(i=>{const p=at(i,1);return [p.x,p.y]}),state:'muted'};
+    return [plot({x:[-2.2,2.2],y:[-1.3,1.3],bare:true,lines:[circle],points:[...keys.map((x,i)=>({...at(x,1),r:4,state:isNew&&before[i]!==after[i]?'bad':''})),...servers.map(v=>({...at(v,1.17),r:9,state:v===95?'active':'done',text:'S@'+v}))],legend:[['server','done'],['new server','active'],['key',''],['moved key','bad']]}),
+      {type:'table',title:'Keys per server',cols:['Server at slot','Keys'],rows:servers.map(v=>({cells:[String(v),String(own.filter(o=>o===v).length)],state:v===95?'active':''}))}];
+  };
+  const moved=keys.filter((_,i)=>before[i]!==after[i]).length;
+  return [F('Original servers at slots '+old.join(', ')+'.',before,keys.map(x=>'Key '+x),[],'',view(old,before,false)),
+    F('Add a server at slot 95: only keys in the interval it captures move.',after,keys.map(x=>'Key '+x),[],'Moved '+moved+' of '+n+' keys',view(added,after,true))];
+});
+
+export function shardRun(n,k){const keys=range(n);return {keys,moved:keys.filter(x=>x%k!==x%(k+1)).length}}
+lab(D,'sharding','Sharding','Route keys with key mod N, then add a shard.',[keyCount,nodes],([n,k])=>{
+  const {keys,moved}=shardRun(n,k);
+  const view=(m,isNew)=>range(m).map(i=>row('Shard '+i+(isNew&&i===m-1?' (new)':''),keys.filter(x=>x%m===i).map(x=>cell(x,'',isNew&&x%k!==x%m?'bad':'done'))));
+  return [F('Each key goes to shard key mod '+k+'.',range(k).map(i=>keys.filter(x=>x%k===i).length),range(k).map(i=>'Shard '+i),[],'',view(k,false)),
+    F('With '+(k+1)+' shards, key mod '+(k+1)+' changes many owners (marked red).',range(k+1).map(i=>keys.filter(x=>x%(k+1)===i).length),range(k+1).map(i=>'Shard '+i),[],'Moved '+moved+' of '+n+' keys',view(k+1,true))];
+});
+
+export function replicaRun(w,l){return series(10,i=>({primary:w*(i+1),replica:w*Math.max(0,i+1-l)}))}
+lab(D,'replication','Replication','A primary commits writes; a replica applies them after a lag.',[S('Writes per tick',1,6,3),S('Replica lag ticks',0,5,2)],([w,l])=>replicaRun(w,l).map((x,i)=>F('Tick '+i+': primary is at version '+x.primary+', replica at '+x.replica+'.',[x.primary,x.replica],['Primary version','Replica version'],[1],'Version gap '+(x.primary-x.replica),[
+  graph([node('c','Client',0,.5),node('p','Primary',.5,.5,'active','v'+x.primary),node('r','Replica',1,.5,x.primary===x.replica?'done':'wait','v'+x.replica)],[edge('c','p','active','write',true),edge('p','r',l?'wait':'done',l?'lag '+l:'in sync',true)],120),
+  stats(['Writes not yet replicated',x.primary-x.replica,x.primary-x.replica?'wait':'done'])])));
+
+export function capRun(n,ap){
+  let a=0,b=0,rejected=0,lost=0;
+  return series(n+2,i=>{const cut=i<n;
+    if(cut){if(ap){a+=1;b+=2}else rejected+=2}
+    else{if(i===n&&a!==b){lost=Math.min(a,b);a=b=Math.max(a,b)}a++;b=a}
+    return {cut,a,b,rejected,lost}});
+}
+lab(D,'cap-theorem','CAP theorem','During a network partition, stay available or stay consistent.',[S('Partition duration',1,8,4),T('Behaviour',1,['CP (consistent)','AP (available)'])],([n,ap])=>capRun(n,ap).map((x,i)=>F(x.cut?'Partition, tick '+(i+1)+': '+(ap?'both sides accept writes and diverge.':'writes are rejected because the nodes cannot agree.'):i===n&&ap?'Link restored: last-write-wins discards '+x.lost+' conflicting write'+(x.lost===1?'':'s')+'.':'Link healthy: writes reach both nodes.',[x.a,x.b,x.rejected],['Node A','Node B','Rejected'],[],x.cut?'Partitioned':'Connected',[
+  graph([node('a','Node A',.12,.5,x.cut?(ap?'active':'bad'):'done','version '+x.a),node('b','Node B',.88,.5,x.cut?(ap?'active':'bad'):'done','version '+x.b)],[edge('a','b',x.cut?'bad':'done',x.cut?'✕ cut':'linked')],130),
+  stats(['Rejected writes',x.rejected,x.rejected?'bad':''],['Nodes agree',x.a===x.b?'Yes':'No',x.a===x.b?'done':'bad'])])));
+
+export function breakerRun(limit,outage,cooldown){
+  let state='Closed',fails=0,openUntil=0,ok=0,failed=0,blocked=0;
+  return series(15,i=>{let msg;
+    if(state==='Open'&&i>=openUntil)state='Half-open';
+    const healthy=i>=outage,probe=state==='Half-open';
+    if(state==='Open'){blocked++;msg='open, so the call is skipped'}
+    else if(state==='Half-open'){if(healthy){ok++;state='Closed';fails=0;msg='probe succeeds; close the circuit'}else{failed++;state='Open';openUntil=i+cooldown+1;msg='probe fails; reopen immediately'}}
+    else if(healthy){ok++;fails=0;msg='request succeeds'}
+    else{failed++;fails++;msg='request fails ('+fails+' in a row)';if(fails>=limit){state='Open';openUntil=i+cooldown+1;msg+='; open the circuit'}}
+    return {state,probe,msg,ok,failed,blocked,healthy}});
+}
+lab(D,'circuit-breakers','Circuit breakers','Open after consecutive failures, wait, then send one probe.',[S('Failure threshold',1,5,3),S('Outage ticks',2,10,5),S('Cooldown ticks',1,5,3)],([l,o,c])=>breakerRun(l,o,c).map((x,i)=>F('Tick '+i+': '+x.msg+'.',[x.ok,x.failed,x.blocked],['Success','Failure','Blocked'],[],'Dependency '+(x.healthy?'healthy':'down'),[
+  graph([node('Closed','Closed',.08,.2,x.state==='Closed'&&!x.probe?'done':''),node('Open','Open',.92,.2,x.state==='Open'&&!x.probe?'bad':''),node('Half-open','Half-open',.5,1,x.probe?'wait':'')],[edge('Closed','Open','','failures ≥ '+l,true),edge('Open','Half-open','','after '+c,true),edge('Half-open','Closed','','success',true)],190),
+  stats(['State after this tick',x.state,x.state==='Open'?'bad':'done'],['Success',x.ok],['Failed',x.failed],['Blocked',x.blocked])])));
+
+lab(D,'cdn','CDN','An edge cache answers repeat requests close to the user.',[request,S('Origin latency ms',40,300,140,10),S('Edge latency ms',5,40,15,5),S('Distinct assets',1,6,3)],([n,o,e,k])=>series(n,i=>{
+  const key=i%k,hit=i>=k,time=hit?e:o+e;
+  return F('Request '+(i+1)+' for asset '+key+': '+(hit?'edge hit.':'edge miss, fetch from the origin and cache it.'),[o,time],['Direct origin ms','CDN request ms'],[1],'Hits '+Math.max(0,i+1-k)+' of '+(i+1),[
+    graph([node('u','User',0,.5),node('e','Edge',.5,.5,hit?'done':'active',e+' ms'),node('o','Origin',1,.5,hit?'muted':'active',o+' ms')],[edge('u','e','active','',true),edge('e','o',hit?'':'active','',!hit)],120),
+    row('Cached at the edge',range(Math.min(k,i+1)).map(j=>cell('asset '+j,'',j===key?'active':'done'))),
+    stats(['This request ms',time,hit?'done':'wait'],['Without a CDN',o])]);
+}));
